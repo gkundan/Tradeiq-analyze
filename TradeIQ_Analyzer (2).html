@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeIQ — Chart Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #1a1a24;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --accent: #00e5a0;
+    --accent2: #7c3aed;
+    --red: #ff4560;
+    --yellow: #fbbf24;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --card: #13131e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;overflow-x:hidden}
+
+  body::before{
+    content:'';position:fixed;inset:0;
+    background-image:linear-gradient(rgba(0,229,160,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,160,0.03) 1px,transparent 1px);
+    background-size:40px 40px;pointer-events:none;z-index:0;
+  }
+
+  .app{position:relative;z-index:1;max-width:900px;margin:0 auto;padding:24px 20px 60px}
+
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:40px;padding-bottom:20px;border-bottom:1px solid var(--border)}
+  .logo{display:flex;align-items:center;gap:10px}
+  .logo-icon{width:36px;height:36px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;font-size:14px;font-weight:700;color:#000}
+  .logo-text{font-size:20px;font-weight:800;letter-spacing:-0.5px}
+  .logo-text span{color:var(--accent)}
+  .badge{font-family:'Space Mono',monospace;font-size:10px;padding:3px 10px;border:1px solid var(--accent);border-radius:20px;color:var(--accent);letter-spacing:1px}
+
+  .upload-section{margin-bottom:28px}
+  .section-label{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px}
+  .drop-zone{border:1.5px dashed var(--border2);border-radius:16px;padding:36px 24px;text-align:center;cursor:pointer;transition:all 0.2s;position:relative;background:var(--card)}
+  .drop-zone:hover,.drop-zone.drag{border-color:var(--accent);background:rgba(0,229,160,0.03)}
+  .drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .drop-icon{font-size:32px;margin-bottom:12px;display:block}
+  .drop-title{font-size:16px;font-weight:700;margin-bottom:6px}
+  .drop-sub{font-size:13px;color:var(--muted)}
+  .drop-sub span{color:var(--accent)}
+
+  .preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:14px}
+  .preview-item{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--border);aspect-ratio:16/10}
+  .preview-item img{width:100%;height:100%;object-fit:cover}
+  .preview-item .remove{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:rgba(255,69,96,0.9);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;color:white;z-index:2}
+  .preview-item .img-label{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.6);font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .context-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+  .input-group{display:flex;flex-direction:column;gap:6px}
+  .input-group label{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1px}
+  .input-group input,.input-group select,.input-group textarea{
+    background:var(--card);border:1px solid var(--border2);border-radius:8px;
+    color:var(--text);font-family:'Syne',sans-serif;font-size:13px;padding:10px 12px;
+    outline:none;transition:border-color 0.15s;resize:none;
+  }
+  .input-group input:focus,.input-group select:focus,.input-group textarea:focus{border-color:var(--accent)}
+  .input-group select option{background:var(--bg2)}
+  .full-width{grid-column:1/-1}
+
+  .analyze-btn{
+    width:100%;padding:16px;border-radius:12px;border:none;cursor:pointer;
+    background:var(--accent);color:#000;font-family:'Syne',sans-serif;
+    font-size:16px;font-weight:800;letter-spacing:0.3px;
+    transition:all 0.2s;position:relative;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+  }
+  .analyze-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 30px rgba(0,229,160,0.3)}
+  .analyze-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+  .analyze-btn .btn-icon{font-size:18px}
+
+  .loading{display:none;text-align:center;padding:48px 24px}
+  .loading.show{display:block}
+  .loading-bar{width:100%;height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin:20px 0}
+  .loading-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;animation:load 2.5s ease-in-out infinite}
+  @keyframes load{0%{width:0%}60%{width:80%}100%{width:95%}}
+  .loading-text{font-family:'Space Mono',monospace;font-size:12px;color:var(--accent);letter-spacing:1px;animation:pulse 1.5s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+  .loading-steps{margin-top:12px;font-size:12px;color:var(--muted)}
+
+  .results{display:none}
+  .results.show{display:block;animation:fadeIn 0.4s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+  .result-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:16px;position:relative;overflow:hidden}
+  .result-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+  .result-card.bullish::before{background:var(--accent)}
+  .result-card.bearish::before{background:var(--red)}
+  .result-card.neutral::before{background:var(--yellow)}
+  .result-card.info::before{background:var(--accent2)}
+
+  .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .card-title{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .card-icon{font-size:16px}
+  .verdict-badge{font-family:'Space Mono',monospace;font-size:11px;padding:4px 12px;border-radius:20px;font-weight:700}
+  .badge-bull{background:rgba(0,229,160,0.15);color:var(--accent);border:1px solid rgba(0,229,160,0.3)}
+  .badge-bear{background:rgba(255,69,96,0.15);color:var(--red);border:1px solid rgba(255,69,96,0.3)}
+  .badge-neutral{background:rgba(251,191,36,0.15);color:var(--yellow);border:1px solid rgba(251,191,36,0.3)}
+
+  .result-content{font-size:13px;line-height:1.8;color:#c8c8d8}
+  .result-content strong{color:var(--text);font-weight:700}
+
+  .trade-table{width:100%;border-collapse:collapse;margin-top:12px}
+  .trade-table th{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:1px;text-align:left;padding:8px 12px;border-bottom:1px solid var(--border)}
+  .trade-table td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px}
+  .trade-table tr:last-child td{border-bottom:none}
+  .trade-table .price{font-family:'Space Mono',monospace;font-weight:700}
+  .bull-price{color:var(--accent)}
+  .bear-price{color:var(--red)}
+  .neutral-price{color:var(--yellow)}
+
+  .levels-visual{margin-top:16px}
+  .level-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px}
+  .level-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .level-name{color:var(--muted);flex:1}
+  .level-price{font-family:'Space Mono',monospace;font-weight:700;min-width:80px;text-align:right}
+  .level-bar-wrap{flex:2;height:4px;background:var(--bg3);border-radius:2px;overflow:hidden}
+  .level-bar{height:100%;border-radius:2px}
+
+  .candle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:12px}
+  .candle-chip{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;line-height:1.5}
+  .candle-chip .ctf{font-family:'Space Mono',monospace;font-size:9px;color:var(--accent);letter-spacing:1px;margin-bottom:4px}
+  .candle-chip .csig{font-weight:700;font-size:11px}
+  .sig-bull{color:var(--accent)}.sig-bear{color:var(--red)}.sig-neut{color:var(--yellow)}
+
+  .checklist{margin-top:12px}
+  .check-item{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .check-item:last-child{border-bottom:none}
+  .check-dot{width:18px;height:18px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;margin-top:1px}
+  .cd-ok{background:rgba(0,229,160,0.15);color:var(--accent)}
+  .cd-warn{background:rgba(251,191,36,0.15);color:var(--yellow)}
+  .cd-no{background:rgba(255,69,96,0.15);color:var(--red)}
+
+  .reset-btn{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:'Syne',sans-serif;font-size:14px;cursor:pointer;transition:all 0.2s;margin-top:8px}
+  .reset-btn:hover{border-color:var(--text);color:var(--text)}
+
+  .error-box{background:rgba(255,69,96,0.1);border:1px solid rgba(255,69,96,0.3);border-radius:12px;padding:16px;color:var(--red);font-size:13px;margin-bottom:16px;margin-top:16px;display:none}
+  .error-box.show{display:block}
+
+  .disclaimer{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);text-align:center;margin-top:32px;line-height:1.8;padding:16px;border:1px solid var(--border);border-radius:10px}
+
+  @media(max-width:600px){.context-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">TQ</div>
+      <div class="logo-text">Trade<span>IQ</span></div>
+    </div>
+    <div class="badge">BETA • AI POWERED</div>
+  </header>
+
+  <!-- UPLOAD -->
+  <div class="upload-section">
+    <div class="section-label">01 — Upload Charts</div>
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept="image/*" multiple>
+      <span class="drop-icon">📊</span>
+      <div class="drop-title">Drop your charts here</div>
+      <div class="drop-sub">PNG, JPG screenshots supported &nbsp;•&nbsp; <span>Multiple timeframes recommended</span></div>
+    </div>
+    <div class="preview-grid" id="previewGrid"></div>
+  </div>
+
+  <!-- CONTEXT -->
+  <div class="section-label">02 — Market Context</div>
+  <div class="context-grid">
+    <div class="input-group">
+      <label>Asset / Index</label>
+      <input type="text" id="asset" placeholder="e.g. Nifty 50, BTC, Reliance" value="Nifty 50">
+    </div>
+    <div class="input-group">
+      <label>Trading Style</label>
+      <select id="style">
+        <option value="intraday">Intraday</option>
+        <option value="swing">Swing (2-5 days)</option>
+        <option value="options">Options Buying</option>
+        <option value="options_sell">Options Selling</option>
+        <option value="positional">Positional</option>
+      </select>
+    </div>
+    <div class="input-group">
+      <label>Current Price (CMP)</label>
+      <input type="text" id="cmp" placeholder="e.g. 22492">
+    </div>
+    <div class="input-group">
+      <label>Capital Available</label>
+      <input type="text" id="capital" placeholder="e.g. 50000">
+    </div>
+    <div class="input-group full-width">
+      <label>Additional Context (optional)</label>
+      <textarea id="context" rows="2" placeholder="e.g. RBI policy tomorrow, VIX is high, market opened gap down, any news..."></textarea>
+    </div>
+  </div>
+
+  <!-- ANALYZE -->
+  <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()">
+    <span class="btn-icon">🔍</span>
+    Analyze Charts &amp; Generate Trade Setup
+  </button>
+
+  <!-- ERROR -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- LOADING -->
+  <div class="loading" id="loading">
+    <div style="font-size:28px;margin-bottom:12px">🤖</div>
+    <div class="loading-text" id="loadingText">READING CHART PATTERNS...</div>
+    <div class="loading-bar"><div class="loading-fill"></div></div>
+    <div class="loading-steps" id="loadingSteps">Identifying buyer &amp; seller zones...</div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="results" id="results"></div>
+
+  <div class="disclaimer">
+    ⚠️ EDUCATIONAL TOOL ONLY &nbsp;•&nbsp; NOT FINANCIAL ADVICE &nbsp;•&nbsp; TRADE AT YOUR OWN RISK<br>
+    Always verify with your own analysis. Use proper risk management. Capital loss is possible.
+  </div>
+</div>
+
+<script>
+const uploadedImages = [];
+
+// Drag and drop
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag'); handleFiles(e.dataTransfer.files); });
+document.getElementById('fileInput').addEventListener('change', e => handleFiles(e.target.files));
+
+function handleFiles(files) {
+  [...files].forEach(file => {
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      uploadedImages.push({ base64: e.target.result.split(',')[1], type: file.type, name: file.name });
+      renderPreviews();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderPreviews() {
+  const grid = document.getElementById('previewGrid');
+  grid.innerHTML = '';
+  uploadedImages.forEach((img, i) => {
+    const div = document.createElement('div');
+    div.className = 'preview-item';
+    div.innerHTML = `
+      <img src="data:${img.type};base64,${img.base64}" alt="chart ${i+1}">
+      <button class="remove" onclick="removeImage(${i})">✕</button>
+      <div class="img-label">Chart ${i+1}: ${img.name}</div>
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function removeImage(i) {
+  uploadedImages.splice(i, 1);
+  renderPreviews();
+}
+
+const loadingMessages = [
+  ['READING CHART PATTERNS...', 'Identifying buyer & seller zones...'],
+  ['ANALYZING CANDLESTICKS...', 'Reading body & wick structure...'],
+  ['MAPPING SUPPORT/RESISTANCE...', 'Finding buyer & seller walls...'],
+  ['CHECKING MOMENTUM...', 'Bullish or bearish dominance?'],
+  ['IDENTIFYING BREAKOUTS...', 'Breakout vs breakdown signals...'],
+  ['BUILDING TRADE SETUP...', 'Calculating entry, SL & targets...'],
+];
+
+async function runAnalysis() {
+  const asset = document.getElementById('asset').value.trim() || 'Nifty 50';
+  const style = document.getElementById('style').value;
+  const cmp = document.getElementById('cmp').value.trim();
+  const capital = document.getElementById('capital').value.trim();
+  const context = document.getElementById('context').value.trim();
+
+  if (uploadedImages.length === 0) {
+    showError('Please upload at least one chart image to analyze.');
+    return;
+  }
+
+  hideError();
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('loading').classList.add('show');
+  document.getElementById('analyzeBtn').disabled = true;
+
+  let msgIdx = 0;
+  const msgInterval = setInterval(() => {
+    if (msgIdx < loadingMessages.length) {
+      document.getElementById('loadingText').textContent = loadingMessages[msgIdx][0];
+      document.getElementById('loadingSteps').textContent = loadingMessages[msgIdx][1];
+      msgIdx++;
+    }
+  }, 1800);
+
+  try {
+    const imageContents = uploadedImages.map(img => ({
+      type: 'image',
+      source: { type: 'base64', media_type: img.type, data: img.base64 }
+    }));
+
+    const prompt = `You are an expert Indian stock market technical analyst trained in:
+- Buyer vs Seller analysis (candle body = winner, wicks = loser's attempt)
+- Multi-timeframe analysis (higher TF = stronger signal)
+- Support & Resistance (Buyer Wall & Seller Wall)
+- Breakout & Breakdown confirmation
+- Volume analysis
+- FII/DII sentiment
+- Options strategy selection
+
+Analyze the ${uploadedImages.length} chart image(s) provided for: ${asset}
+Trading style: ${style}
+${cmp ? `Current Market Price: ${cmp}` : ''}
+${capital ? `Available Capital: ₹${capital}` : ''}
+${context ? `Additional Context: ${context}` : ''}
+
+Examine each chart carefully and determine its timeframe from visual cues (candle count, labels, axis info). Perform a COMPLETE analysis and respond in this EXACT JSON format (no markdown, no backticks, pure JSON):
+
+{
+  "overall_verdict": "BULLISH" | "BEARISH" | "SIDEWAYS",
+  "confidence": "HIGH" | "MEDIUM" | "LOW",
+  "dominant_side": "BUYERS" | "SELLERS" | "EQUAL",
+  "verdict_reason": "2-3 line explanation of why buyers or sellers are dominant",
+
+  "timeframe_analysis": [
+    {
+      "timeframe": "detected timeframe e.g. 1D, 4H, 30min",
+      "trend": "BULLISH" | "BEARISH" | "SIDEWAYS",
+      "candle_story": "What the candles are saying - body, wicks, pattern",
+      "key_observation": "Most important thing seen in this chart"
+    }
+  ],
+
+  "key_levels": {
+    "strong_resistance": "price level",
+    "immediate_resistance": "price level",
+    "current_price": "${cmp || 'as seen in chart'}",
+    "immediate_support": "price level",
+    "strong_support": "price level",
+    "next_support_if_breaks": "price level"
+  },
+
+  "candle_signals": [
+    { "timeframe": "TF", "pattern": "candle pattern name", "signal": "BULL/BEAR/NEUTRAL", "meaning": "what it means" }
+  ],
+
+  "pre_trade_checklist": [
+    { "check": "check name", "status": "OK" | "WARN" | "NO", "detail": "explanation" }
+  ],
+
+  "trade_setup": {
+    "direction": "BUY" | "SELL" | "WAIT",
+    "wait_reason": "if direction is WAIT, explain what to wait for",
+    "instrument": "what to trade - Nifty CE/PE, stock, futures",
+    "entry_condition": "exact condition to enter - e.g. candle close above X with volume",
+    "entry_price": "price or range",
+    "stop_loss": "price level",
+    "target_1": "price level",
+    "target_2": "price level",
+    "target_3": "price level or N/A",
+    "risk_reward": "ratio e.g. 1:2.5",
+    "position_size": "${capital ? `based on ₹${capital} capital` : 'based on 2% risk rule'}",
+    "time_validity": "how long is this setup valid"
+  },
+
+  "options_specific": {
+    "recommended_strike": "ATM/OTM strike suggestion",
+    "ce_or_pe": "CE or PE",
+    "expiry": "weekly or monthly suggestion",
+    "premium_range": "expected premium range",
+    "iv_comment": "comment on IV - high/low/normal"
+  },
+
+  "scenarios": [
+    { "name": "Scenario A", "trigger": "what needs to happen", "action": "what to do", "probability": "HIGH/MEDIUM/LOW" },
+    { "name": "Scenario B", "trigger": "what needs to happen", "action": "what to do", "probability": "HIGH/MEDIUM/LOW" },
+    { "name": "Scenario C", "trigger": "what needs to happen", "action": "what to do", "probability": "HIGH/MEDIUM/LOW" }
+  ],
+
+  "sir_ji_quote": "A memorable 1-line trading wisdom relevant to today's setup - in Hinglish style like 'Is buyer wall ko halke mein mat lena!'",
+
+  "warnings": ["warning 1", "warning 2"]
+}`;
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-5',
+        max_tokens: 4000,
+        messages: [{
+          role: 'user',
+          content: [
+            ...imageContents,
+            { type: 'text', text: prompt }
+          ]
+        }]
+      })
+    });
+
+    clearInterval(msgInterval);
+
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `API error ${response.status}: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    const text = data.content?.[0]?.text || '';
+
+    if (!text) throw new Error('Empty response from AI. Please try again.');
+
+    let analysis;
+    try {
+      const clean = text.replace(/```json[\s\S]*?```|```[\s\S]*?```/g, m => m.replace(/```json|```/g,'')).trim();
+      const jsonMatch = clean.match(/\{[\s\S]*\}/);
+      analysis = JSON.parse(jsonMatch ? jsonMatch[0] : clean);
+    } catch(e) {
+      throw new Error('Could not parse AI response. Please try again.');
+    }
+
+    document.getElementById('loading').classList.remove('show');
+    renderResults(analysis);
+
+  } catch(err) {
+    clearInterval(msgInterval);
+    document.getElementById('loading').classList.remove('show');
+    let msg = err.message || 'Unknown error';
+    if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('fetch')) {
+      msg = 'Network error: Could not reach the AI API. Make sure you are using this tool inside Claude.ai (artifacts environment) where API access is allowed.';
+    }
+    showError('Analysis failed: ' + msg);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+function renderResults(a) {
+  const verdictClass = a.overall_verdict === 'BULLISH' ? 'bullish' : a.overall_verdict === 'BEARISH' ? 'bearish' : 'neutral';
+  const verdictColor = a.overall_verdict === 'BULLISH' ? 'var(--accent)' : a.overall_verdict === 'BEARISH' ? 'var(--red)' : 'var(--yellow)';
+  const badgeClass = a.overall_verdict === 'BULLISH' ? 'badge-bull' : a.overall_verdict === 'BEARISH' ? 'badge-bear' : 'badge-neutral';
+  const directionEmoji = a.overall_verdict === 'BULLISH' ? '📈' : a.overall_verdict === 'BEARISH' ? '📉' : '↔️';
+
+  const tfa = (a.timeframe_analysis || []).map(t => {
+    const tc = t.trend === 'BULLISH' ? 'sig-bull' : t.trend === 'BEARISH' ? 'sig-bear' : 'sig-neut';
+    return `<div class="candle-chip">
+      <div class="ctf">${t.timeframe}</div>
+      <div class="csig ${tc}">${t.trend}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5">${t.key_observation || t.candle_story || ''}</div>
+    </div>`;
+  }).join('');
+
+  const levels = a.key_levels || {};
+  const levelsHtml = Object.entries({
+    'Strong Resistance': { price: levels.strong_resistance, color: '#ff4560', pct: 95 },
+    'Immediate Resistance': { price: levels.immediate_resistance, color: '#ff7b8a', pct: 75 },
+    'Current Price': { price: levels.current_price, color: '#fbbf24', pct: 50 },
+    'Immediate Support': { price: levels.immediate_support, color: '#00c985', pct: 35 },
+    'Strong Support': { price: levels.strong_support, color: '#00e5a0', pct: 20 },
+    'Next Support': { price: levels.next_support_if_breaks, color: '#888', pct: 8 },
+  }).filter(([,v]) => v.price).map(([name, v]) => `
+    <div class="level-row">
+      <div class="level-dot" style="background:${v.color}"></div>
+      <div class="level-name">${name}</div>
+      <div class="level-bar-wrap"><div class="level-bar" style="width:${v.pct}%;background:${v.color}"></div></div>
+      <div class="level-price" style="color:${v.color}">${v.price}</div>
+    </div>
+  `).join('');
+
+  const checklist = (a.pre_trade_checklist || []).map(c => {
+    const dc = c.status === 'OK' ? 'cd-ok' : c.status === 'WARN' ? 'cd-warn' : 'cd-no';
+    const icon = c.status === 'OK' ? '✓' : c.status === 'WARN' ? '!' : '✗';
+    return `<div class="check-item">
+      <div class="check-dot ${dc}">${icon}</div>
+      <div><strong>${c.check}</strong><br><span style="font-size:12px;color:var(--muted)">${c.detail}</span></div>
+    </div>`;
+  }).join('');
+
+  const ts = a.trade_setup || {};
+  const dirColor = ts.direction === 'BUY' ? 'var(--accent)' : ts.direction === 'SELL' ? 'var(--red)' : 'var(--yellow)';
+
+  const scenarios = (a.scenarios || []).map(s => {
+    const pc = s.probability === 'HIGH' ? 'badge-bull' : s.probability === 'LOW' ? 'badge-bear' : 'badge-neutral';
+    return `<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+        <strong style="font-size:13px">${s.name}</strong>
+        <span class="verdict-badge ${pc}" style="font-size:10px">${s.probability}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Trigger: ${s.trigger}</div>
+      <div style="font-size:13px;color:var(--text)">→ ${s.action}</div>
+    </div>`;
+  }).join('');
+
+  const opts = a.options_specific || {};
+  const warnings = (a.warnings || []).map(w => `<div style="display:flex;gap:8px;margin-bottom:6px;font-size:13px"><span style="color:var(--yellow)">⚠</span><span>${w}</span></div>`).join('');
+
+  const html = `
+    <!-- VERDICT -->
+    <div class="result-card ${verdictClass}">
+      <div class="card-header">
+        <div class="card-title"><span class="card-icon">${directionEmoji}</span> Overall Market Verdict</div>
+        <span class="verdict-badge ${badgeClass}">${a.overall_verdict} • ${a.confidence} CONFIDENCE</span>
+      </div>
+      <div style="font-size:22px;font-weight:800;color:${verdictColor};margin-bottom:8px">${a.dominant_side} DOMINANT</div>
+      <div class="result-content">${a.verdict_reason || ''}</div>
+      ${a.sir_ji_quote ? `<div style="margin-top:14px;padding:10px 14px;background:rgba(0,229,160,0.06);border-left:3px solid var(--accent);border-radius:0 8px 8px 0;font-size:13px;color:var(--accent);font-style:italic">"${a.sir_ji_quote}"</div>` : ''}
+    </div>
+
+    <!-- TIMEFRAME ANALYSIS -->
+    ${tfa ? `<div class="result-card info">
+      <div class="card-header"><div class="card-title"><span class="card-icon">🕯️</span> Timeframe Analysis</div></div>
+      <div class="candle-grid">${tfa}</div>
+    </div>` : ''}
+
+    <!-- KEY LEVELS -->
+    <div class="result-card neutral">
+      <div class="card-header"><div class="card-title"><span class="card-icon">🎯</span> Key Price Levels</div></div>
+      <div class="levels-visual">${levelsHtml}</div>
+    </div>
+
+    <!-- PRE-TRADE CHECKLIST -->
+    ${checklist ? `<div class="result-card info">
+      <div class="card-header"><div class="card-title"><span class="card-icon">✅</span> Pre-Trade Checklist</div></div>
+      <div class="checklist">${checklist}</div>
+    </div>` : ''}
+
+    <!-- TRADE SETUP -->
+    <div class="result-card ${ts.direction === 'BUY' ? 'bullish' : ts.direction === 'SELL' ? 'bearish' : 'neutral'}">
+      <div class="card-header">
+        <div class="card-title"><span class="card-icon">⚡</span> Today's Trade Setup</div>
+        <span class="verdict-badge" style="background:${dirColor}22;color:${dirColor};border:1px solid ${dirColor}44;font-size:14px;padding:5px 14px">${ts.direction}</span>
+      </div>
+      ${ts.direction === 'WAIT' ? `<div style="font-size:14px;color:var(--yellow);margin-bottom:12px">⏳ ${ts.wait_reason}</div>` : ''}
+      <table class="trade-table">
+        <tr><th>Parameter</th><th>Value</th></tr>
+        <tr><td>Instrument</td><td><strong>${ts.instrument || 'N/A'}</strong></td></tr>
+        <tr><td>Entry Condition</td><td>${ts.entry_condition || 'N/A'}</td></tr>
+        <tr><td>Entry Price</td><td class="price neutral-price">${ts.entry_price || 'N/A'}</td></tr>
+        <tr><td>Stop Loss</td><td class="price bear-price">🔴 ${ts.stop_loss || 'N/A'}</td></tr>
+        <tr><td>Target 1</td><td class="price bull-price">🎯 ${ts.target_1 || 'N/A'}</td></tr>
+        <tr><td>Target 2</td><td class="price bull-price">🎯 ${ts.target_2 || 'N/A'}</td></tr>
+        ${ts.target_3 && ts.target_3 !== 'N/A' ? `<tr><td>Target 3</td><td class="price bull-price">🎯 ${ts.target_3}</td></tr>` : ''}
+        <tr><td>Risk:Reward</td><td><strong style="color:var(--accent)">${ts.risk_reward || 'N/A'}</strong></td></tr>
+        <tr><td>Position Size</td><td>${ts.position_size || 'N/A'}</td></tr>
+        <tr><td>Valid Till</td><td>${ts.time_validity || 'N/A'}</td></tr>
+      </table>
+    </div>
+
+    <!-- OPTIONS SPECIFIC -->
+    ${opts.ce_or_pe ? `<div class="result-card info">
+      <div class="card-header"><div class="card-title"><span class="card-icon">📋</span> Options Strategy Details</div></div>
+      <table class="trade-table">
+        <tr><th>Parameter</th><th>Value</th></tr>
+        <tr><td>CE or PE</td><td><strong style="color:${opts.ce_or_pe === 'PE' ? 'var(--red)' : 'var(--accent)'}">${opts.ce_or_pe}</strong></td></tr>
+        <tr><td>Recommended Strike</td><td class="price neutral-price">${opts.recommended_strike || 'ATM'}</td></tr>
+        <tr><td>Expiry</td><td>${opts.expiry || 'Weekly'}</td></tr>
+        <tr><td>Premium Range</td><td>${opts.premium_range || 'N/A'}</td></tr>
+        <tr><td>IV Comment</td><td>${opts.iv_comment || 'N/A'}</td></tr>
+      </table>
+    </div>` : ''}
+
+    <!-- SCENARIOS -->
+    ${scenarios ? `<div class="result-card neutral">
+      <div class="card-header"><div class="card-title"><span class="card-icon">🗺️</span> 3 Possible Scenarios Today</div></div>
+      <div style="margin-top:4px">${scenarios}</div>
+    </div>` : ''}
+
+    <!-- WARNINGS -->
+    ${warnings ? `<div class="result-card bearish">
+      <div class="card-header"><div class="card-title"><span class="card-icon">⚠️</span> Warnings & Risk Factors</div></div>
+      <div style="margin-top:4px">${warnings}</div>
+    </div>` : ''}
+
+    <button class="reset-btn" onclick="resetApp()">↩ Analyze New Charts</button>
+  `;
+
+  const resultsEl = document.getElementById('results');
+  resultsEl.innerHTML = html;
+  resultsEl.classList.add('show');
+  resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  el.textContent = '⚠ ' + msg;
+  el.classList.add('show');
+}
+function hideError() { document.getElementById('errorBox').classList.remove('show'); }
+
+function resetApp() {
+  uploadedImages.length = 0;
+  document.getElementById('previewGrid').innerHTML = '';
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('results').innerHTML = '';
+  hideError();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
